@@ -55,6 +55,7 @@ if G2P != "espeak" and Path(G2P).is_file():
 else:
     from tinyvoca.text import phonemize  # noqa: E402  (vendored tiny-voca front end, German, eSpeak NG)
     FRONTEND = "espeak-ng"
+from tinyvoca.dates_de import sentences, speak_dates  # noqa: E402
 
 PORT = int(os.environ.get("FV_TINYTTS_PORT", "8089"))
 HOST = os.environ.get("FV_TINYTTS_HOST", "127.0.0.1")
@@ -162,7 +163,7 @@ def _voice(speaker: str, accent: str = "") -> tuple[int, float]:
 def _parts(text: str) -> list[str]:
     """Pieces short enough for one utterance (<= MAX_TOKENS phonemes): sentences, then clauses, then words."""
     out = []
-    for sentence in re.split(r"(?<=[.!?…])\s+", text.strip()):
+    for sentence in sentences(text.strip()):
         if not sentence:
             continue
         try:
@@ -235,7 +236,8 @@ def _synth(text: str, voice: int, speed: float = SPEED, accent: float = 0.0) -> 
 def _chunks(text: str, speaker: str, accent: str = ""):
     voice, strength = _voice(speaker, accent)
     speed = SPEED * _tempo(META["voices"][voice], strength)
-    for i, part in enumerate(_parts(text)):
+    # dates first, on the whole text: "am 3. März" must not be cut after "3."
+    for i, part in enumerate(_parts(speak_dates(text, austrian=strength >= 0.5))):
         if i:
             yield np.zeros(int(GAP_S * SR), dtype=np.float32)
         yield _synth(part, voice, speed=speed, accent=strength)

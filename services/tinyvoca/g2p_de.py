@@ -374,7 +374,7 @@ def words(piece, austrian=False):
 
 def phonemize(text, austrian=False):
     """Text -> tokens like tiny_voca.text.phonemize, with this model instead of eSpeak NG. ``austrian``: use the
-    Austrian readings (AUSTRIAN) - for the accent switch of apptor-tiny-tts-at."""
+    Austrian readings (AUSTRIAN, and "Jänner" for 1.1.) - for the accent switch of apptor-tiny-tts-at."""
     try:
         from tiny_voca.normalize_de import normalize as normalize_german, prepare
         from tiny_voca.text import chunks, normalize_text, tokenize
@@ -384,5 +384,5 @@ def phonemize(text, austrian=False):
     if not isinstance(text, str) or not text.strip():
         raise ValueError("text must not be empty")
     pieces = [(True, p) if punct else (False, words(p, austrian))
-              for punct, p in chunks(normalize_text(normalize_german(normalize_text(prepare(text)))))]
+              for punct, p in chunks(normalize_text(normalize_german(normalize_text(prepare(text, austrian)))))]
     return tokenize(pieces)

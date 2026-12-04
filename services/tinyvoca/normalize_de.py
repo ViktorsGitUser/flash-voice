@@ -1,12 +1,15 @@
 """German text normalization before eSpeak: spell out what a speaker reads aloud
 differently from eSpeak's defaults (abbreviations, clock times, money, ordinals
 before months, percent, years). Used for annotation, training and inference alike.
+prepare() first rewrites dates, ordinals, Roman numerals and euro amounts (dates_de).
 """
 import re
 
 try:
+    from .dates_de import speak_dates
     from .math_de import speak_math
 except ImportError:
+    from dates_de import speak_dates
     from math_de import speak_math
 
 try:
@@ -49,13 +52,16 @@ def _time(match):
 
 def _money(match):
     euros, cents = int(match[1]), int(match[2])
-    text = f"{_num(euros)} Euro"
+    text = "ein Euro" if euros == 1 else f"{_num(euros)} Euro"
     return text + (f" {_num(cents)}" if cents else "")
 
 
-def prepare(text):
-    """First of all, on the raw text (before quotes and brackets are unified): abbreviations, then formulas, LaTeX
-    and symbols -> words ("ζ(s) = 1/2" -> "Zeta von ess gleich ein halb"). normalize() does the rest."""
+def prepare(text, austrian=False):
+    """First of all, on the raw text (before quotes and brackets are unified): dates, ordinals, Roman numerals and
+    euro amounts as they are said ("am 3.3.2024" -> "am dritten März zwanzig vierundzwanzig"; ``austrian``: Jänner),
+    abbreviations, then formulas, LaTeX and symbols -> words ("ζ(s) = 1/2" -> "Zeta von ess gleich ein halb").
+    normalize() does the rest."""
+    text = speak_dates(text, austrian)
     for short, long in ABBREVIATIONS.items():
         text = text.replace(short, long)
     return speak_math(text)
@@ -67,6 +73,7 @@ def normalize(text):
     text = re.sub(r"\b(\d{1,2}):(\d{2})\s*Uhr\b", _time, text)
     text = re.sub(r"\b(\d{1,2}):(\d{2})\b", _time, text)
     text = re.sub(r"\b(\d+),(\d{2})\s*Euro\b", _money, text)
+    text = re.sub(r"(?<![\d.,])1\s+(Euro|Cent)\b", r"ein \1", text)
     text = re.sub(r"\b((?:[Aa]m|[Vv]om|[Zz]um|[Bb]is zum|[Ss]eit dem|[Aa]b dem) )?(\d{1,2})\. (" + "|".join(MONTHS) + r")\b", _ordinal, text)
     # Years after "im Jahr", or bare four-digit numbers 1100-1999 in running text, are read as years.
     text = re.sub(r"\b(1[1-9]\d\d)\b", lambda m: _num(m[1], "year"), text)
